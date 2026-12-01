@@ -31,8 +31,8 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
         -- Keymaps for Diagnostics
         map("n", "gl", vim.diagnostic.open_float, "Show Line Diagnostics")
-        map("n", "[d", vim.diagnostic.goto_prev, "Previous Diagnostic")
-        map("n", "]d", vim.diagnostic.goto_next, "Next Diagnostic")
+        map("n", "[d", function() vim.diagnostic.jump({ count = -1 }) end, "Previous Diagnostic")
+        map("n", "]d", function() vim.diagnostic.jump({ count = 1 }) end, "Next Diagnostic")
     end,
 })
 
@@ -101,6 +101,14 @@ return {
                 })
                 vim.lsp.enable(server_name)
             end
+
+            -- clangd formata C/C++ (via lsp_fallback do conform).
+            -- Sem .clang-format no projeto, usa o estilo Microsoft:
+            -- 4 espaços, chaves na linha de baixo (Allman), else/else if em linha própria.
+            vim.lsp.config("clangd", {
+                capabilities = capabilities,
+                cmd = { "clangd", "--fallback-style=Microsoft" },
+            })
 
             -- Configuração específica para lua_ls reconhecer a variável global 'vim'
             vim.lsp.config("lua_ls", {

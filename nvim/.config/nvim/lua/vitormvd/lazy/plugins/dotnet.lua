@@ -71,14 +71,14 @@ return {
                 lsp = {
                     enabled = true,
                     set_fold_expr = false,
-                    preload_roslyn = true,               -- Start loading roslyn before any buffer is opened
-                    roslynator_enabled = true,           -- Roslynator analyzers/refactorings (estilo ReSharper)
+                    preload_roslyn = true,                -- Start loading roslyn before any buffer is opened
+                    roslynator_enabled = true,            -- Roslynator analyzers/refactorings (estilo ReSharper)
                     easy_dotnet_analyzer_enabled = true,
                     easy_dotnet_extension_enabled = true, -- Necessário para os dois abaixo
-                    enhanced_rename = true,              -- Renomear classe também renomeia o arquivo (como no Rider)
-                    create_type_from_usage = true,       -- Code action "criar tipo a partir do uso" em arquivo próprio
+                    enhanced_rename = true,               -- Renomear classe também renomeia o arquivo (como no Rider)
+                    create_type_from_usage = true,        -- Code action "criar tipo a partir do uso" em arquivo próprio
                     auto_refresh_codelens = true,
-                    analyzer_assemblies = {},            -- Analyzers extras, ex.: SonarAnalyzer.CSharp
+                    analyzer_assemblies = {},             -- Analyzers extras, ex.: SonarAnalyzer.CSharp
                     config = {
                         settings = {
                             ["csharp|completion"] = {
@@ -98,6 +98,14 @@ return {
                                 csharp_enable_inlay_hints_for_implicit_variable_types = true,
                                 csharp_enable_inlay_hints_for_lambda_parameter_types = true,
                                 csharp_enable_inlay_hints_for_implicit_object_creation = true,
+                            },
+                            -- Análise só dos arquivos abertos (padrão do Roslyn). NÃO usar "fullSolution":
+                            -- o nvim cria um buffer por arquivo da solution a cada workspace/diagnostic e
+                            -- trava. Igual ao Rider (Solution-Wide Analysis vem desligada): erros da
+                            -- solution inteira sob demanda com <leader>ne.
+                            ["csharp|background_analysis"] = {
+                                dotnet_analyzer_diagnostics_scope = "openFiles",
+                                dotnet_compiler_diagnostics_scope = "openFiles",
                             },
                             ["csharp|code_lens"] = {
                                 dotnet_enable_references_code_lens = true, -- "N references" acima dos membros

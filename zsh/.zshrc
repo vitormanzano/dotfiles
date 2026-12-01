@@ -158,4 +158,4 @@ eval "$(atuin init zsh)"
 eval "$(zoxide init zsh)"
 
 export EDITOR=nvim
-export PATH=$PATH:/usr/local/go/bin:$HOME/go/bin
+export PATH=$PATH:/usr/local/go/bin:$HOME/.local/share/go/bin
