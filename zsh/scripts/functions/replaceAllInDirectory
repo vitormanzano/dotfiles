@@ -1,0 +1,269 @@
+# replaceAllInDirectory
+# Recursively replaces <pattern> with <replacement> in every text file under
+# the current directory. It first shows a git-style diff of every change and
+# asks for confirmation before editing the files in place.
+#
+# Autoloaded: this file is the function body (see fpath/autoload in .zshrc).
+#
+# Usage:
+#   replaceAllInDirectory [-g] [-i] [-E] [-y | -p] [--] <pattern> <replacement> [ext[,ext...]]
+#
+# Arguments:
+#   <pattern>      Text to search for. Literal by default; a regex with -E.
+#                  Cannot be empty.
+#   <replacement>  Text that replaces each match.
+#   [ext,...]      Optional. Restricts the search to these extensions,
+#                  comma-separated (e.g. cs,csproj). Without it, every text
+#                  file is considered.
+#
+# Options (must come before the arguments):
+#   -g  Global: replaces every match of each line, not only the first one.
+#   -i  Ignore case: 'foo' also matches 'Foo' and 'FOO'.
+#   -E  Regex: <pattern> is an extended regex (ERE), the same syntax as
+#       grep -E and sed -E.
+#   -y  Yes: applies every change without asking.
+#   -p  Per file: asks y/n/q for each file, like 'git add -p'.
+#   --  End of options, for a pattern that starts with '-'.
+#
+# Which files are searched:
+#   - Inside a git repository: the files git knows about (tracked, plus
+#     untracked ones not ignored), so .gitignore is respected.
+#   - Outside one: every file, skipping .git, node_modules, bin, obj, dist
+#     and .venv.
+#   - Binary files are always skipped (grep -I), so they are never corrupted.
+#
+# Behavior:
+#   - What the preview shows is exactly what gets written: sed runs once per
+#     file, into a temporary file that is copied over the original.
+#   - If sed fails on any file, nothing is changed.
+#   - In a terminal, the preview opens in 'less' when it is longer than the
+#     screen, followed by a summary (files and lines changed).
+#   - Answering anything other than y/Y cancels without changing any file.
+#   - Temporary files are removed on success, cancel, error and Ctrl+C.
+#
+# Pattern and replacement notes:
+#   - Quote arguments that contain spaces: "return 0", not return 0.
+#   - Default (literal): every character is matched as typed, including
+#     . * [ ] ^ $ \ / | and &. Nothing needs escaping.
+#   - With -E: . * + ? | ( ) [ ] { } ^ $ \ are regex metacharacters, and in
+#     <replacement> & means "the matched text" and \1..\9 the captured groups.
+#   - '/' and '|' never need escaping: the sed delimiter is \001 (Ctrl-A).
+#
+# Return status:
+#   0  Changes applied, or nothing to change.
+#   1  Wrong usage, invalid expression, sed failure, user canceled or
+#      applied nothing, or a file could not be written.
+#
+# Examples:
+#   replaceAllInDirectory foo bar                  # first 'foo' of each line
+#   replaceAllInDirectory -g foo bar cs,csproj     # every 'foo', .cs and .csproj
+#   replaceAllInDirectory -i -g todo TODO          # todo, Todo, ToDo... -> TODO
+#   replaceAllInDirectory -p "obj.Get(x)" "obj.Fetch(x)" cs
+#   replaceAllInDirectory -E -g "(Foo|Bar)Service" "\1Handler" cs
+#
+# Tests: ~/scripts/tests/replaceAllInDirectory.test.zsh
+
+# Run with the default zsh options, whatever the caller has set (e.g.
+# ksh_arrays would change array indexes and break the find expression).
+# -L makes the options go back to the caller's when the function returns.
+emulate -L zsh
+
+# Parse the options; -D removes them from $@, so $1 is always the pattern.
+# Each array holds the flag if it was passed, or stays empty otherwise.
+local -a global yes regex icase per_file
+zparseopts -D g=global y=yes E=regex i=icase p=per_file
+
+local usage="usage: replaceAllInDirectory [-g] [-i] [-E] [-y | -p] [--] <pattern> <replacement> [ext[,ext...]]"
+if (( $# < 2 )); then
+    print -r -- "$usage" >&2
+    return 1
+fi
+if (( ${#yes} && ${#per_file} )); then
+    print -r -- "-y and -p cannot be used together." >&2
+    return 1
+fi
+
+local pattern=$1 replacement=$2
+local -a exts=(${(s:,:)3})        # "cs,csproj" -> (cs csproj)
+
+# An empty pattern means "repeat the last regex" to sed and matches every
+# line in grep: together they would empty every file.
+if [[ -z $pattern ]]; then
+    print -r -- "Pattern cannot be empty." >&2
+    return 1
+fi
+
+# sed delimiter: \001 (Ctrl-A) can't be typed in an argument, so '/' and
+# '|' never need escaping, and with -E '|' works as alternation, exactly
+# as in grep -E.
+local d=$'\001'
+
+# Regex mode (-E): grep -E and sed -E get the arguments untouched.
+# Literal mode (default): grep -F, and sed (BRE) gets the arguments with
+# its special characters escaped:
+#   pattern:     [ ] \ . * ^ $
+#   replacement: \ &            (& means "the matched text")
+local grep_mode=-E
+local -a sed_mode=(-E) grep_flags=(-lI)
+local pattern_sed=$pattern replacement_sed=$replacement
+if (( ! ${#regex} )); then
+    grep_mode=-F
+    sed_mode=()
+    pattern_sed=$(printf '%s' "$pattern" | sed 's/[][\.*^$]/\\&/g')
+    replacement_sed=$(printf '%s' "$replacement" | sed 's/[\&]/\\&/g')
+fi
+(( ${#icase} )) && grep_flags+=(-i)
+
+# sed expression: s<d>pattern<d>replacement<d>flags
+#   g  (-g) every match of the line
+#   I  (-i) ignore case (GNU sed)
+local expr="s${d}${pattern_sed}${d}${replacement_sed}${d}${global:+g}${icase:+I}"
+
+# Validate the expression on one sample line before touching any file. A
+# line (not empty input) is needed: some errors only show up when sed
+# actually runs the command. print -r prints backslashes as they are.
+if ! print -r -- x | sed $sed_mode "$expr" >/dev/null; then
+    print -r -- "Invalid expression: ${expr//$d//}" >&2
+    return 1
+fi
+
+# Candidate files (NUL-separated, so any file name is safe).
+local -a candidates
+if git rev-parse --is-inside-work-tree &>/dev/null; then
+    # Tracked + untracked-but-not-ignored files under the current directory.
+    # "*.cs" is a git pathspec: it matches at any depth.
+    candidates=(${(0)"$(git ls-files -z --cached --others --exclude-standard -- "${(@)exts/#/*.}")"})
+    # Keep only regular files that exist (drops deleted files, submodules
+    # and symlinks).
+    candidates=(${^candidates}(N.))
+else
+    #   -prune      does not descend into the directories listed in skip
+    #   -o          "otherwise": regular files matching the extensions
+    local -a skip=(.git node_modules bin obj dist .venv)
+    local -a prune=() names=() name_test=(-true)
+    local dir e
+    for dir in $skip; do prune+=(-o -name "$dir"); done
+    for e in $exts; do names+=(-o -name "*.$e"); done
+    (( ${#names} )) && name_test=(\( ${names[2,-1]} \))
+    candidates=(${(0)"$(find . -type d \( ${prune[2,-1]} \) -prune \
+        -o -type f $name_test -print0)"})
+fi
+
+# Files that contain the pattern. xargs splits the list into as many grep
+# calls as needed, so huge repositories don't hit the argument limit.
+#   -l  names only    -I  skip binary files    -i  ignore case (with -i)
+#   -Z  names end with NUL, not newline, so ${(0)...} keeps even a name
+#       that contains a newline in one piece
+local -a files
+if (( ${#candidates} )); then
+    files=(${(0)"$(print -rN -- $candidates | xargs -0 -r grep -Z $grep_flags $grep_mode -- "$pattern")"})
+fi
+
+if (( ${#files} == 0 )); then
+    print -r -- "No occurrences of '$pattern'."
+    return 0
+fi
+
+local f n key color=never total=0 preview
+local -A new diffs          # original file -> its result / its diff
+local -a changed apply failed
+[[ -t 1 ]] && color=always  # colors only when printing to a terminal
+
+# { ... } always { ... }: the always block runs however the first block
+# ends (normally, return, error or Ctrl+C), so temp files never leak.
+{
+    # 1) Preview: sed's output (no -i) goes to a temp file, and diff
+    #    compares it with the original. --label makes the header read
+    #    a/<file> b/<file> like git instead of the temp file's path.
+    for f in $files; do
+        new[$f]=$(mktemp)
+        # '--' ends sed's options: git lists names without './', so a file
+        # called '-x.c' would otherwise be read as the option -x.
+        if ! sed $sed_mode -- "$expr" "$f" > "${new[$f]}"; then
+            print -r -- "sed failed on '$f'; nothing was changed." >&2
+            return 1
+        fi
+        # Lines that change (the '>' lines of a plain diff). A file whose
+        # result is identical (e.g. foo -> foo) is left out.
+        n=$(diff -- "$f" "${new[$f]}" | grep -c '^>')
+        (( n )) || continue
+        changed+=("$f")
+        (( total += n ))
+        diffs[$f]=$(mktemp)
+        diff -U3 --color=$color --label "a/${f#./}" --label "b/${f#./}" \
+            -- "$f" "${new[$f]}" > "${diffs[$f]}"
+    done
+
+    if (( ${#changed} == 0 )); then
+        print -r -- "Nothing to change: the replacement keeps every file as it is."
+        return 0
+    fi
+
+    local summary="${#changed} file(s), $total line(s) to change."
+
+    # 2) Show and decide.
+    #    In a terminal, 'less -FRX' pages a long preview and simply prints a
+    #    short one: -F quits if it fits the screen, -R keeps the colors,
+    #    -X leaves the text on screen after quitting.
+    if (( ${#per_file} )); then
+        # -p: one diff and one question per file. read -k1 reads a single
+        # key; without a terminal it fails, which counts as 'q'.
+        print -r -- "$summary"
+        for f in $changed; do
+            if [[ -t 1 ]] && (( $+commands[less] )); then
+                less -FRX < "${diffs[$f]}"
+            else
+                cat -- "${diffs[$f]}"
+            fi
+            if ! read -k1 "key?Apply to ${f#./}? [y/n/q] "; then
+                echo
+                break
+            fi
+            echo
+            case $key in
+                [yY]) apply+=("$f") ;;
+                [qQ]) break ;;
+            esac
+        done
+        if (( ${#apply} == 0 )); then
+            print -r -- "Nothing applied."
+            return 1
+        fi
+    else
+        preview=$(mktemp)
+        for f in $changed; do cat -- "${diffs[$f]}"; done > "$preview"
+        if [[ -t 1 ]] && (( ! ${#yes} )) && (( $+commands[less] )); then
+            less -FRX < "$preview"
+        else
+            cat -- "$preview"
+        fi
+        print -r -- "$summary"
+
+        # Confirm, unless -y was passed. read -q reads a single key and
+        # only succeeds on y/Y, so any other key (or no terminal) cancels.
+        if (( ! ${#yes} )); then
+            if ! read -q "?Apply to ${#changed} file(s)? [y/N] "; then
+                echo "\nCanceled."
+                return 1
+            fi
+            echo
+        fi
+        apply=($changed)
+    fi
+
+    # 3) Apply: copy each previewed result over its original. 'cat >'
+    #    keeps the original's permissions and owner (mv would not).
+    for f in $apply; do
+        cat -- "${new[$f]}" > "$f" || failed+=("$f")
+    done
+} always {
+    rm -f -- ${(v)new} ${(v)diffs} $preview
+}
+
+if (( ${#failed} )); then
+    print -r -- "Failed to change ${#failed} file(s):" >&2
+    printf '  %s\n' $failed >&2
+    return 1
+fi
+
+print -r -- "Changed $(( ${#apply} - ${#failed} )) file(s)."

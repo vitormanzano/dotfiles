@@ -1,3 +1,8 @@
+# Personal functions: one file per function in ~/scripts/functions,
+# loaded on first use (autoload). Tests live in ~/scripts/tests.
+fpath=(~/scripts/functions $fpath)
+autoload -Uz ~/scripts/functions/*(N.:t)
+
 # Aliases
 alias dc='cd'
 
@@ -23,24 +28,7 @@ alias h='herdr'
 alias light="gsettings set org.gnome.desktop.interface color-scheme 'prefer-light'"
 alias dark="gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'"
 
-# todo function
-# This function recursively searches for the string TODO from the current directory.
-# The match is case-insensitive (todo, Todo, TODO all match).
-#
-# Usages:
-# todo
-#   Shows every TODO grep finds in any file under the current directory.
-# todo <extension>
-#   <extension> restricts the search to *.<extension> files.
-#   For instance: `todo py` searches only in .py files.
-# todo <extension> <comment_char>
-#   <extension> works as above. <comment_char> is the character used to mark
-#   comments in the file, so the pattern matches: anything + <comment_char>
-#   + (optional space/tab) + TODO. Python uses `#`, so `todo py #` matches
-#   both `#TODO` and `# TODO`.
-todo() {
-    find . -type f -name "*${1:+.$1}" -exec grep -Hin ".*${2:+$2[[:blank:]]*}TODO.*" {} + | awk -F: '{print $1 " - Line:" $2}'
-}
+alias raid=replaceAllInDirectory
 
 # Telling to nvim leave the cursor configuration as the ghostty
 nvim() {
@@ -159,3 +147,4 @@ eval "$(zoxide init zsh)"
 
 export EDITOR=nvim
 export PATH=$PATH:/usr/local/go/bin:$HOME/.local/share/go/bin
+
