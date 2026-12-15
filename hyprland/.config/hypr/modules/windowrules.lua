@@ -37,7 +37,7 @@ hl.window_rule({
 
 hl.window_rule({
     name = "move-music",
-    match = { class = "Spotify" },
+    match = { class = "^([Ss]potify)$" },   -- "spotify" em Wayland nativo, "Spotify" em XWayland
     workspace = 6,
 })
 
