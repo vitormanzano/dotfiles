@@ -1,6 +1,6 @@
 ---
 name: explicar-conceito
-description: Use sempre que o usuário pedir a explicação de um conceito, termo ou tecnologia ("o que é X", "o que significa X", "explica X", "como funciona X", "qual a diferença entre X e Y"). Responde no chat e salva uma explicação detalhada em Markdown na pasta de estudos, organizada por assunto.
+description: Use sempre que o usuário pedir a explicação rápida de um conceito, termo ou tecnologia ("o que é X", "o que significa X", "explica X", "qual a diferença entre X e Y"). Responde no chat e salva uma explicação detalhada em Markdown na pasta de estudos, organizada por assunto. Se o usuário quiser entender a fundo, tudo sobre o assunto ou como um mecanismo funciona por dentro, use /aprofundar.
 argument-hint: <conceito>
 allowed-tools: Read, Write, Glob
 ---
