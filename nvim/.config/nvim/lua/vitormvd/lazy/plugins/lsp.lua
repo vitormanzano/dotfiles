@@ -59,6 +59,9 @@ return {
                 "jsonls",    -- JSON
             },
             automatic_installation = true,
+            -- O mason-lspconfig ativa todo servidor instalado no Mason. C# já usa o Roslyn
+            -- (easy-dotnet); com o OmniSharp junto, code lens e diagnósticos saem duplicados.
+            automatic_enable = { exclude = { "omnisharp" } },
         },
     },
     {

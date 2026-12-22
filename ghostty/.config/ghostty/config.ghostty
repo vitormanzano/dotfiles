@@ -1,13 +1,3 @@
-# Font
-font-family = JetBrainsMono Nerd Font
-font-size = 12
-font-feature = -liga,-calt
-
-# Cursor
-cursor-style = block
-cursor-style-blink = true
-shell-integration-features = no-cursor
-
 # Window
 confirm-close-surface = false
 window-padding-balance = false
@@ -16,7 +6,6 @@ window-padding-balance = false
 # background-opacity = 0.87   
 # background-blur = 10
 
-background-opacity = 0.80
 background-blur-radius = 40
 
 # frosted glass effect
@@ -25,10 +14,6 @@ window-save-state = never
 resize-overlay = never
 window-decoration = none
 unfocused-split-opacity = 1
-
-theme = TokyoNight Night
-# Gruvbox Dark
-# automatic light/dark theme switching (1.2.0 format)
 
 # Keybindings
 keybind = super+v=paste_from_clipboard
@@ -40,25 +25,41 @@ keybind = shift+enter=text:\x1b\r
 # Fix general slowness on hyprland (https://github.com/ghostty-org/ghostty/discussions/3224)
 async-backend = epoll
 
-# One dark Theme
-# foreground = 979eab
-# background = 282c34
-# cursor-color = cccccc
-# selection-foreground = 282c34
-# selection-background = 979eab
-# palette = 0=#282c34
-# palette = 1=#e06c75
-# palette = 2=#98c379
-# palette = 3=#e5c07b
-# palette = 4=#61afef
-# palette = 5=#be5046
-# palette = 6=#56b6c2
-# palette = 7=#979eab
-# palette = 8=#393e48
-# palette = 9=#d19a66
-# palette = 10=#56b6c2
-# palette = 11=#e5c07b
-# palette = 12=#61afef
-# palette = 13=#be5046
-# palette = 14=#56b6c2
-# palette = 15=#abb2bf
+# ~/.config/ghostty/config  ·  min-theme
+
+theme = min-dark
+
+# Fonte
+font-family = JetBrainsMono Nerd Font
+font-size = 14
+adjust-cell-height = 8%
+
+# Janela: sem barra de título, padding igual dos dois lados
+window-decoration = none
+window-padding-x = 14
+window-padding-y = 10
+window-padding-balance = true
+window-padding-color = extend
+
+# Levemente translúcido (o Hyprland aplica o blur).
+# background-opacity-cells aplica a mesma transparência ao fundo do nvim,
+# então o nvim e o terminal ficam com exatamente o mesmo tom, sem emenda.
+# Quer 100% sólido? Troque para 1.0.
+background-opacity = 0.95
+background-opacity-cells = true
+
+# Cursor bloco fixo, como no nvim
+cursor-style = block
+cursor-style-blink = false
+shell-integration-features = no-cursor
+
+# Splits
+unfocused-split-opacity = 0.75
+split-divider-color = #2a2a2a
+
+# Comportamento
+mouse-hide-while-typing = true
+copy-on-select = clipboard
+confirm-close-surface = false
+app-notifications = no-clipboard-copy
+

@@ -1,0 +1,30 @@
+# Ghostty theme · min-dark
+# Cores idênticas ao min-theme.nvim (dark). Normais = :terminal do nvim;
+# brilhantes = família GitHub Dark, de onde o Min Theme vem.
+
+background = #212121
+foreground = #c1c1c1
+
+cursor-color = #c1c1c1
+cursor-text  = #212121
+
+selection-background = #445d7a
+selection-foreground = #fafafa
+
+palette = 0=#292929
+palette = 1=#ff7a84
+palette = 2=#22863a
+palette = 3=#cd9731
+palette = 4=#79b8ff
+palette = 5=#b392f0
+palette = 6=#9db1c5
+palette = 7=#c1c1c1
+palette = 8=#5c5c5c
+palette = 9=#fdaeb7
+palette = 10=#85e89d
+palette = 11=#ffab70
+palette = 12=#c8e1ff
+palette = 13=#d1bcf9
+palette = 14=#b3c5d6
+palette = 15=#fafafa
+
